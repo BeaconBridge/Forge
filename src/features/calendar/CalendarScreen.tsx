@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { dayMarkers, sessionsOnDate, summarizePeriod } from '../../domain/analytics';
+import { dayMarkers, sessionsOnDate, summarizePeriod, weeklyActivityProgress } from '../../domain/analytics';
 import { firstOfMonthOffset, formatDuration, monthGrid, monthRange, parseDate, weekRange } from '../../domain/dates';
 import { useOwner } from '../../app/context';
 import { fmtDate } from '../../app/format';
-import { Segmented, Empty } from '../../components/ui';
+import { Segmented, Empty, ProgressBar } from '../../components/ui';
 import { RecreationSheet } from '../recreation/RecreationSheet';
 import { StartWorkoutSheet } from '../training/StartWorkoutSheet';
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function CalendarScreen() {
-  const { sessions, profile, today, selectedDate, setSelectedDate, draft } = useOwner();
+  const { sessions, profile, today, selectedDate, setSelectedDate, draft, goals, activities } = useOwner();
   const nav = useNavigate();
   const [mode, setMode] = useState<'week' | 'month'>('week');
   const [logging, setLogging] = useState(false);
@@ -20,6 +20,13 @@ export function CalendarScreen() {
   const markers = useMemo(() => dayMarkers(sessions, profile.id), [sessions, profile.id]);
   const range = mode === 'week' ? weekRange(selectedDate) : monthRange(selectedDate);
   const sum = useMemo(() => summarizePeriod(sessions, profile.id, range), [sessions, profile.id, range.start, range.end]); // eslint-disable-line react-hooks/exhaustive-deps
+  const selectedWeek = weekRange(selectedDate);
+  const weeklyGoals = goals.flatMap((g) => {
+    if (g.type !== 'activity' || g.metric !== 'weeklySessions') return [];
+    const progress = weeklyActivityProgress(g, sessions, selectedDate, today);
+    if (!progress) return [];
+    return [{ goal: g, progress, name: g.activityTypeId === null ? 'All recreation' : activities.find((a) => a.id === g.activityTypeId)?.name ?? 'Activity' }];
+  });
   const day = useMemo(() => sessionsOnDate(sessions, profile.id, selectedDate), [sessions, profile.id, selectedDate]);
   const grid = monthGrid(selectedDate);
   const month = parseDate(selectedDate);
@@ -88,6 +95,22 @@ export function CalendarScreen() {
           <div className="metric"><b>{formatDuration(sum.activeMinutes)}</b><span>Active time</span></div>
         </div>
       </div>
+
+      {weeklyGoals.length > 0 && (
+        <div className="card">
+          <h2>Weekly recreation goals</h2>
+          <p className="muted">{fmtDate(selectedWeek.start, { month: 'short', day: 'numeric' })} – {fmtDate(selectedWeek.end, { month: 'short', day: 'numeric' })}</p>
+          {weeklyGoals.map(({ goal, progress: p, name }) => (
+            <div key={goal.id} className="stack" style={{ marginTop: 12 }}>
+              <div className="row spread"><b>{name}</b><span className={`tag ${p.status}`}>{p.status === 'achieved' ? 'Week met' : p.status === 'expired' ? 'Week missed' : p.status === 'scheduled' ? 'Scheduled' : 'In progress'}</span></div>
+              <div className="row spread"><span>{p.current} / {p.target} sessions</span><span className="small">Weekly target</span></div>
+              {p.week && (p.week.start !== selectedWeek.start || p.week.end !== selectedWeek.end) && <p className="small">Counts {fmtDate(p.week.start, { month: 'short', day: 'numeric' })} – {fmtDate(p.week.end, { month: 'short', day: 'numeric' })}</p>}
+              {p.status !== 'scheduled' && <ProgressBar fraction={p.fraction} label={`${name} weekly progress`} />}
+            </div>
+          ))}
+          <button className="link" onClick={() => nav('/progress')}>Manage goals</button>
+        </div>
+      )}
 
       <div className="card">
         <div className="row spread">

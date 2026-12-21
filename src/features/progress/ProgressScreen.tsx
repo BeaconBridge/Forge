@@ -36,7 +36,7 @@ export function ProgressScreen() {
   const muscles = useMemo(() => workingSetsByMuscle(sessions, profile.id, start ? { start, end: today } : null), [sessions, profile.id, start, today]);
 
   const nameOf = (g: Goal): string => {
-    if (g.type === 'strength') return exercises.find((e) => e.id === g.exerciseId)?.name ?? 'Exercise';
+    if (g.type === 'strength' || g.type === 'reps') return exercises.find((e) => e.id === g.exerciseId)?.name ?? 'Exercise';
     if (g.type === 'activity') return g.activityTypeId ? activities.find((a) => a.id === g.activityTypeId)?.name ?? 'Activity' : 'All recreation';
     return 'Body weight';
   };
@@ -55,12 +55,15 @@ export function ProgressScreen() {
         const p = goalProgress(g, sessions, measurements, today);
         let line: string;
         if (g.type === 'strength') line = p.current === null ? 'No qualifying sets' : `${formatNumber(fromKg(p.current, unit), 1)} / ${formatNumber(fromKg(p.target, unit), 1)} ${unit}`;
-        else if (g.type === 'activity') line = g.metric === 'sessions' ? `${p.current} / ${g.targetValue} sessions` : `${p.current} / ${g.targetValue} min`;
+        else if (g.type === 'reps') line = p.current === null ? 'No qualifying sets' : `${p.current} / ${p.target} reps in one set`;
+        else if (g.type === 'activity') line = g.metric === 'minutes' ? `${p.current} / ${g.targetValue} min` : `${p.current} / ${g.targetValue} sessions${g.metric === 'weeklySessions' ? ' per week' : ''}`;
         else line = p.current === null ? 'No measurement logged in this goal window.' : `Latest ${formatNumber(fromKg(p.current, unit), 1)} ${unit} · target ${formatNumber(fromKg(p.target, unit), 1)} ${unit} · ${p.differenceKg! >= 0 ? '+' : '−'}${formatNumber(Math.abs(fromKg(p.differenceKg!, unit)), 1)} ${unit}`;
+        const status = p.week ? (p.status === 'achieved' ? 'Week met' : p.status === 'expired' ? 'Week missed' : p.status === 'scheduled' ? 'Scheduled' : 'In progress') : (p.status === 'active' ? 'Active' : p.status === 'achieved' ? 'Achieved' : p.status === 'expired' ? 'Expired' : 'Scheduled');
         return (
           <div className="card" key={g.id}>
-            <div className="row spread"><h3 style={{ margin: 0 }}>{nameOf(g)}</h3><span className={`tag ${p.status}`}>{p.status === 'active' ? 'Active' : p.status === 'achieved' ? 'Achieved' : p.status === 'expired' ? 'Expired' : 'Scheduled'}</span></div>
+            <div className="row spread"><h3 style={{ margin: 0 }}>{nameOf(g)}</h3><span className={`tag ${p.status}`}>{status}</span></div>
             <p style={{ margin: '6px 0' }}>{p.status === 'scheduled' ? `Starts ${fmtDate(g.startsOn, { month: 'short', day: 'numeric', year: 'numeric' })}` : line}</p>
+            {p.week && <p className="small">{today > g.endsOn ? 'Final week' : 'Weekly target'}: {fmtDate(p.week.start, { month: 'short', day: 'numeric' })} – {fmtDate(p.week.end, { month: 'short', day: 'numeric' })}</p>}
             {p.status !== 'scheduled' && <ProgressBar fraction={p.fraction} label={`${nameOf(g)} progress`} />}
             <div className="row spread" style={{ marginTop: 6 }}>
               <span className="small">{fmtDate(g.startsOn, { month: 'short', day: 'numeric' })} – {fmtDate(g.endsOn, { month: 'short', day: 'numeric', year: 'numeric' })}{p.achievedOn ? ` · reached ${fmtDate(p.achievedOn, { month: 'short', day: 'numeric' })}` : ''}</span>

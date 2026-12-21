@@ -54,7 +54,7 @@ Use hash-based routes for tabs and major detail views (see 04). Sheet/modal form
 | UX-10 | History | All/Strength/Recreation segmented switch, grouped reverse-chronological entries, no-data state. | HIS-01–02 |
 | UX-11 | Session detail/editor | Date, duration, notes, set rows or recreation metadata; edit/delete with confirmation; no accidental library edits. | HIS-03–06 |
 | UX-12 | Progress | Goals cards first, New goal, exercise and metric selectors, ranges, readable trend chart, PR list, activity totals. | PRG-01–11 |
-| UX-13 | Goal editor | Type, exercise/activity selector or body-weight field, target, unit, start date, deadline; edit/save/delete. | PRG-05–09 |
+| UX-13 | Goal editor | Type, all active exercises (weight or single-set reps based on logging type), activity selector (total sessions, total minutes, weekly sessions), or body-weight field; target, start date, deadline; edit/save/delete. | PRG-05–09 |
 | UX-14 | Profile | Character sheet, overall level/XP, four attributes, milestone list, measurements, Preferences and Data sections. | PRO-01–07 |
 | UX-15 | Measurements | Date, entered weight, preferred unit, latest measurement and chronological list; edit/delete. | PRO-05, PRG-07 |
 | UX-16 | Preferences | Display name, unit, rest duration, library management shortcuts. | USR-04, PRO-06 |
@@ -141,6 +141,8 @@ Achievements (criteria + unlocked/locked)
 Body measurements      [Log]
 Settings                Data & backup
 ```
+
+Custom exercise creation has a separate editable name, prefilled from search if present. Weekly recreation targets appear in Progress for the current/final week and on Calendar for the selected Monday–Sunday week.
 
 Body-weight goals show current measurement and numerical difference, not a fictitious progress percentage. Graphs show dates, labelled unit, real plotted points; no placeholder values after onboarding.
 

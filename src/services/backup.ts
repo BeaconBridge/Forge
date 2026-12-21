@@ -1,11 +1,13 @@
 import { z } from 'zod';
-import { OWNED_TABLES, SCHEMA_VERSION } from '../data/db';
+import { OWNED_TABLES } from '../data/db';
 import { isValidDate } from '../domain/dates';
 import { ForgeError, toForgeError } from '../domain/errors';
 import type { Env } from './env';
 import { iso } from './env';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
+/** Backup payload version (independent of the unchanged IndexedDB stores/indexes). */
+export const BACKUP_SCHEMA_VERSION = 2;
 export const MAX_BACKUP_BYTES = 25 * 1024 * 1024;
 
 const id = z.string().min(1).max(100);
@@ -45,7 +47,8 @@ const session = z.object({
 const goalCommon = { ...owned, startsOn: date, endsOn: date };
 const goal = z.discriminatedUnion('type', [
   z.object({ ...goalCommon, type: z.literal('strength'), exerciseId: id, targetLoad: load }),
-  z.object({ ...goalCommon, type: z.literal('activity'), activityTypeId: id.nullable(), targetValue: z.number().int().min(1), metric: z.enum(['sessions', 'minutes']) }),
+  z.object({ ...goalCommon, type: z.literal('reps'), exerciseId: id, targetReps: z.number().int().min(1) }),
+  z.object({ ...goalCommon, type: z.literal('activity'), activityTypeId: id.nullable(), targetValue: z.number().int().min(1), metric: z.enum(['sessions', 'minutes', 'weeklySessions']) }),
   z.object({ ...goalCommon, type: z.literal('bodyWeight'), targetLoad: load }),
 ]);
 
@@ -95,9 +98,9 @@ export function parseBackup(text: string): BackupEnvelope {
   }
   const sv = (raw as { schemaVersion?: unknown }).schemaVersion;
   if (typeof sv !== 'number' || !Number.isInteger(sv)) throw bad('That backup has no valid version.');
-  if (sv > SCHEMA_VERSION) throw new ForgeError('UnsupportedSchema', 'That backup was made by a newer version of Forge. Update the app and try again.');
+  if (sv > BACKUP_SCHEMA_VERSION) throw new ForgeError('UnsupportedSchema', 'That backup was made by a newer version of Forge. Update the app and try again.');
   if (sv < 1) throw bad('That backup version is not supported.');
-  // Known older versions would be migrated here, in memory, before validation (none exist yet).
+  // v1 goal records are unchanged and validate directly against the v2 superset.
   const parsed = backupSchema.safeParse(raw);
   if (!parsed.success) {
     const first = parsed.error.issues[0];
@@ -155,7 +158,12 @@ function checkIntegrity(b: BackupEnvelope): void {
   if (drafts > 1) throw bad('Backup contains more than one workout in progress.');
   for (const g of data.goals) {
     if (g.endsOn < g.startsOn) throw bad('A goal ends before it starts.');
-    if (g.type === 'strength' && !ex.has(g.exerciseId)) throw bad('A goal refers to a missing exercise.');
+    if (g.type === 'strength' || g.type === 'reps') {
+      const exercise = data.exercises.find((e) => e.id === g.exerciseId);
+      if (!exercise) throw bad('A goal refers to a missing exercise.');
+      if (g.type === 'reps' && exercise.loggingType !== 'repsOnly') throw bad('A repetition goal refers to a weighted exercise.');
+      if (g.type === 'strength' && exercise.loggingType !== 'weighted') throw bad('A weight goal refers to a reps-only exercise.');
+    }
     if (g.type === 'activity' && g.activityTypeId && !act.has(g.activityTypeId)) throw bad('A goal refers to a missing activity.');
   }
 }
@@ -171,7 +179,7 @@ export function backupService(env: Env) {
       const q = <T>(t: { where(k: string): { equals(v: string): { toArray(): Promise<T[]> } } }) => t.where('userId').equals(userId).toArray();
       return {
         format: 'forge-backup' as const,
-        schemaVersion: SCHEMA_VERSION,
+        schemaVersion: BACKUP_SCHEMA_VERSION,
         appVersion: APP_VERSION,
         exportedAt: iso(env),
         ownerId: userId,

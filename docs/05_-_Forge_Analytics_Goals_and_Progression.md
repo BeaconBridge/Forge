@@ -56,14 +56,18 @@ Common fields: type, associated ID when applicable, positive target, start and e
 - Active: asOf between start/end and not achieved.
 - Achieved: qualifying target reached by min(asOf,end); achievement date earliest qualifying date/time.
 - Expired: asOf after end but not achieved.
-Achievement remains achieved after window ends if historical evidence still qualifies. Late edits may unlock or relock. Goal delete does not delete underlying data. All goal calculations use min(asOf,end) and owner/date window, ignoring future measurements/sessions.
+For one-time goals, achievement remains achieved after window ends if historical evidence still qualifies. Weekly goal status applies only to the displayed week and resets on Monday. Late edits may unlock or relock. Goal delete does not delete underlying data. All goal calculations use min(asOf,end) and owner/date window, ignoring future measurements/sessions.
 
 | Goal type | Measure | Status and UI |
 |---|---|---|
 | Strength | highest qualifying explicit load for exact exercise ID in window | achieved if ≥ target (precision tolerance); display best/target (selected unit), date range, current status; no sets = “No qualifying sets” |
+| Reps-only exercise | highest qualifying single-set reps for the exact exercise ID | achieved if ≥ integer target; no qualifying sets = no data |
 | Recreation sessions | count matching activity ID, or all recreation with null ID | achieved ≥ target; 1 per distinct saved session |
 | Recreation minutes | sum durations of matching recreation records | achieved ≥ target; min or formatted duration |
+| Recreation weekly sessions | count matching completed recreation sessions from the shared Calendar summary, restricted to the intersection of the week and goal dates through today | weekly status: scheduled, in progress, week met, week missed; two same-day sessions count twice; no carry-over or proration |
 | Body weight | measured value in window; target manually entered | show latest qualifying recorded weight, signed/absolute difference, and target; achievement if a recorded value equals target at display precision (see PRD BR-13); no fabricated percentage, no prescribed pace. |
+
+Calendar shows the selected week, regardless of its summary mode. Progress shows the current week or, if the goal ended, its final week. Only sessions within goal start/end dates qualify; historical weeks can be reviewed using Calendar. Edits/deletes recompute the count.
 
 For body weight, evaluate equality at a fixed implementation precision of 0.1 kg canonical to avoid changes simply by switching preferred display unit; display in chosen unit to one decimal. A later qualifying measurement that differs does not remove earlier achieved status unless earlier measurement is edited/deleted. This equality-based rule follows PRD intent; crossing-target/baseline-aware goals are a future product decision. Body weight is optional; no records means “No measurement logged in this goal window.” Body-weight goal is not eligibility for XP.
 

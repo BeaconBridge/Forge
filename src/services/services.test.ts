@@ -262,6 +262,23 @@ describe('goals and measurements', () => {
     await s.goals.remove(g.id);
     expect(await env.db.sessions.count()).toBe(1);
   });
+  it('FRG-002/003 validates and persists reps and weekly goals with ownership and integer checks', async () => {
+    const { s, env } = await setup();
+    const pull = (await s.library.listExercises({ query: 'pull-up' })).find((e) => e.loggingType === 'repsOnly')!;
+    const bench = await benchId(s);
+    const dates = { startsOn: '2026-12-01', endsOn: '2026-12-31' };
+    const reps = { ...dates, type: 'reps' as const, exerciseId: pull.id, targetReps: 10 };
+    const g = await s.goals.create(reps);
+    expect(await code(s.goals.create({ ...reps, targetReps: 1.5 }))).toBe('Validation');
+    expect(await code(s.goals.create({ ...reps, exerciseId: bench.id }))).toBe('Validation');
+    expect(await code(s.goals.create({ ...dates, type: 'strength', exerciseId: pull.id, targetLoad: makeLoad(1, 'lb') }))).toBe('Validation');
+    expect(await code(createServices(env, 'other').goals.create(reps))).toBe('Validation');
+    expect(await s.goals.update(g.id, g.revision, { ...reps, targetReps: 12 })).toMatchObject({ targetReps: 12 });
+    const weekly = { ...dates, type: 'activity' as const, metric: 'weeklySessions' as const, activityTypeId: null, targetValue: 3 };
+    expect(await s.goals.create(weekly)).toMatchObject(weekly);
+    expect(await code(s.goals.create({ ...weekly, targetValue: 0 }))).toBe('Validation');
+    expect(await code(s.goals.create({ ...weekly, targetValue: 2.5 }))).toBe('Validation');
+  });
   it('records, edits (keeping measuredAt) and removes body weight', async () => {
     const { s } = await setup();
     const m = await s.measurements.record({ id: 'm1', date: '2026-12-10', load: makeLoad(180, 'lb') });
@@ -303,6 +320,37 @@ describe('backup and restore (TST-17, TST-18)', () => {
     expect(computeProgression(b, src.profile.id)).toEqual(computeProgression(a, src.profile.id));
     expect((await target.db.meta.get('activeUserId'))?.value).toBe(src.profile.id);
     expect(await target.db.exercises.count()).toBe(await src.env.db.exercises.count());
+  });
+
+  it('FRG-002/003 restores old backups and round-trips new goal types without loss', async () => {
+    const src = await populated();
+    const svc = backupService(src.env);
+    const legacy = await svc.exportOwner(src.profile.id);
+    legacy.schemaVersion = 1;
+    legacy.appVersion = '1.0.0';
+    const parsedLegacy = parseBackup(JSON.stringify(legacy));
+    expect(parsedLegacy.data.goals).toEqual(legacy.data.goals);
+    const oldTarget = fresh();
+    await backupService(oldTarget).restore(parsedLegacy);
+    expect(await oldTarget.db.goals.toArray()).toEqual(legacy.data.goals);
+    expect(await oldTarget.db.sessions.count()).toBe(legacy.data.sessions.length);
+    const pull = (await src.s.library.listExercises({ query: 'pull-up' })).find((e) => e.loggingType === 'repsOnly')!;
+    const dates = { startsOn: '2026-12-01', endsOn: '2027-06-30' };
+    const r = await src.s.goals.create({ ...dates, type: 'reps', exerciseId: pull.id, targetReps: 10 });
+    const w = await src.s.goals.create({ ...dates, type: 'activity', activityTypeId: null, metric: 'weeklySessions', targetValue: 2 });
+    const target = fresh();
+    const backup = parseBackup(await svc.exportText(src.profile.id));
+    expect(backup.schemaVersion).toBe(2);
+    expect(backup.data.goals).toContainEqual(r);
+    expect(backup.data.goals).toContainEqual(w);
+    await backupService(target).restore(backup);
+    expect(await target.db.goals.get(r.id)).toEqual(r);
+    expect(await target.db.goals.get(w.id)).toEqual(w);
+    expect(await target.db.sessions.count()).toBe(await src.env.db.sessions.count());
+    const invalid = structuredClone(backup);
+    const rep = invalid.data.goals.find((g) => g.type === 'reps')!;
+    rep.exerciseId = 'missing';
+    expect(() => parseBackup(JSON.stringify(invalid))).toThrow(ForgeError);
   });
 
   it('rejects malformed, oversize, unsupported and inconsistent files before any mutation', async () => {
