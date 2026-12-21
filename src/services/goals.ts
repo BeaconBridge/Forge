@@ -14,18 +14,23 @@ export function goalService(env: Env, userId: string) {
     if (!isValidDate(g.startsOn) || !isValidDate(g.endsOn)) throw new ForgeError('Validation', 'Enter valid start and end dates.');
     if (g.endsOn < g.startsOn) throw new ForgeError('Validation', 'The end date cannot be before the start date.');
     const positive = (l: Load) => Number.isFinite(l.kg) && l.kg > 0;
-    if (g.type === 'strength') {
+    if (g.type === 'strength' || g.type === 'reps') {
       const ex = await db.exercises.get(g.exerciseId);
       if (!ex || ex.userId !== userId) throw new ForgeError('Validation', 'Choose an exercise from your library.');
-      if (ex.loggingType !== 'weighted') throw new ForgeError('Validation', 'Strength goals need a weighted exercise.');
-      if (!positive(g.targetLoad)) throw new ForgeError('Validation', 'Enter a target weight above 0.');
+      if (g.type === 'strength') {
+        if (ex.loggingType !== 'weighted') throw new ForgeError('Validation', 'Weight goals need a weighted exercise.');
+        if (!positive(g.targetLoad)) throw new ForgeError('Validation', 'Enter a target weight above 0.');
+      } else {
+        if (ex.loggingType !== 'repsOnly') throw new ForgeError('Validation', 'Repetition goals need a reps-only exercise.');
+        if (!Number.isInteger(g.targetReps) || g.targetReps < 1) throw new ForgeError('Validation', 'Enter a whole-number repetition target of 1 or more.');
+      }
     } else if (g.type === 'activity') {
       if (g.activityTypeId !== null) {
         const a = await db.activityTypes.get(g.activityTypeId);
         if (!a || a.userId !== userId) throw new ForgeError('Validation', 'Choose an activity from your library.');
       }
       if (!Number.isInteger(g.targetValue) || g.targetValue < 1) throw new ForgeError('Validation', 'Enter a whole-number target of 1 or more.');
-      if (g.metric !== 'sessions' && g.metric !== 'minutes') throw new ForgeError('Validation', 'Choose sessions or minutes.');
+      if (g.metric !== 'sessions' && g.metric !== 'minutes' && g.metric !== 'weeklySessions') throw new ForgeError('Validation', 'Choose sessions, minutes or weekly sessions.');
     } else if (!positive(g.targetLoad)) {
       throw new ForgeError('Validation', 'Enter a target weight above 0.');
     }

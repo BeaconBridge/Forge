@@ -150,12 +150,13 @@ Recreation detail: activityTypeId UUID, nameSnapshot string, categorySnapshot en
 
 ### Goals
 
-Common: type strength/activity/bodyWeight; startsOn, endsOn local dates (inclusive, end ≥ start). Targets positive finite; counts integer; dates editable. Status is derived, never stored.
+Common: type strength/reps/activity/bodyWeight; startsOn, endsOn local dates (inclusive, end ≥ start). Targets positive finite; counts integer; dates editable. Status is derived, never stored.
 
 | Type | Fields | Constraints |
 |---|---|---|
 | strength | exerciseId, targetLoad | owned weighted exercise; same load object as sets |
-| activity | activityTypeId nullable, targetValue integer, metric sessions/minutes | null means all recreational types |
+| reps | exerciseId, targetReps integer | owned reps-only exercise; best completed single-set repetitions |
+| activity | activityTypeId nullable, targetValue integer, metric sessions/minutes/weeklySessions | null means all recreational types; weeklySessions resets each Monday |
 | bodyWeight | targetLoad | positive; no prescribed pace or target |
 
 ### Measurement
@@ -185,8 +186,8 @@ Versioned JSON envelope, e.g. illustrative:
 ```json
 {
   "format": "forge-backup",
-  "schemaVersion": 1,
-  "appVersion": "1.0.0",
+  "schemaVersion": 2,
+  "appVersion": "1.1.0",
   "exportedAt": "2026-12-20T20:00:00.000Z",
   "ownerId": "UUID",
   "data": {
@@ -201,7 +202,7 @@ Versioned JSON envelope, e.g. illustrative:
   }
 }
 ```
-Example is shape only, not a valid import. Validate each record, ownership, required fields, schema version, finite numbers, date/calendar validity, UUID uniqueness, foreign references, valid type discriminants and child IDs. Reject unknown major schema; migrate known old versions in a temporary validated memory object. Limit input bytes (proposed 25 MiB initial; reassess representative exports), depth, string lengths and array size defensively. Show date/name/counts and active draft status in restore preview. For foreign owner, explicit replace profile confirmation; no merge in v1. Backup includes personal data: not cryptographically encrypted; warn user to store privately.
+Example is shape only, not a valid import. Backup payload v2 is a superset of v1 and imports both; IndexedDB store/index schema remains v1 because the new goal records fit the existing goal table. Older app builds must not be used with new-format goal records. Validate each record, ownership, required fields, schema version, finite numbers, date/calendar validity, UUID uniqueness, foreign references, valid type discriminants and child IDs. Reject unknown major schema; migrate known old versions in a temporary validated memory object. Limit input bytes (proposed 25 MiB initial; reassess representative exports), depth, string lengths and array size defensively. Show date/name/counts and active draft status in restore preview. For foreign owner, explicit replace profile confirmation; no merge in v1. Backup includes personal data: not cryptographically encrypted; warn user to store privately.
 
 Routine sharing (Should): separate envelope forge-routine with version, routine name/ordered planned sets and required definitions only; never profile ID, past load results, session data, notes or measurements. Resolve matching exercise metadata during import; generate fresh local IDs for new records.
 

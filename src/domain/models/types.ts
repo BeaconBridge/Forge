@@ -122,7 +122,8 @@ export interface Session extends Owned {
 export type Goal = Owned & GoalBody & { startsOn: DateString; endsOn: DateString };
 export type GoalBody =
   | { type: 'strength'; exerciseId: string; targetLoad: Load }
-  | { type: 'activity'; activityTypeId: string | null; targetValue: number; metric: 'sessions' | 'minutes' }
+  | { type: 'reps'; exerciseId: string; targetReps: number }
+  | { type: 'activity'; activityTypeId: string | null; targetValue: number; metric: 'sessions' | 'minutes' | 'weeklySessions' }
   | { type: 'bodyWeight'; targetLoad: Load };
 
 export interface Measurement extends Owned {
